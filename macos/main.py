@@ -355,8 +355,18 @@ def main():
                     }
                     save_calib(calib)
                     print("Calibration saved:", calib.get("box"), flush=True)
-            cv2.putText(frame, "CALIBRATING - move palm around", (10, 80),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
+            samples = state.calib_samples
+            if samples:
+                xs = [s[0] for s in samples]
+                ys = [s[1] for s in samples]
+                cv2.rectangle(frame, (min(xs), min(ys)), (max(xs), max(ys)),
+                              (0, 255, 255), 2)
+            remaining = max(0.0, 3.0 - (time.time() - calib_start))
+            cv2.putText(frame, f"CALIBRATING: {len(samples)} samples",
+                        (10, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
+            cv2.putText(frame, f"Time left: {remaining:.1f}s  (move whole palm)",
+                        (10, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                        (0, 200, 255), 2)
 
         hud_pose = "NONE"
         hud_fingers = [0, 0, 0, 0, 0]
