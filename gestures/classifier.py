@@ -45,6 +45,17 @@ def is_two_finger_scroll(fingers):
     )
 
 
+def is_three_finger_flick(fingers):
+    """Index, middle and ring extended, thumb and pinky curled."""
+    return (
+        fingers[0] == 0
+        and fingers[1] == 1
+        and fingers[2] == 1
+        and fingers[3] == 1
+        and fingers[4] == 0
+    )
+
+
 def classify_hand_pose(fingers):
     """Human-readable whole-hand pose label."""
     if not fingers or len(fingers) < 5:

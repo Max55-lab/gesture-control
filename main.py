@@ -1,4 +1,4 @@
-"""Unified Windows hand-gesture PC control app (v1.0 gesture map)."""
+"""Unified Windows hand-gesture PC control app (v2.1 gesture map)."""
 
 import atexit
 import json
@@ -31,6 +31,7 @@ from gestures.classifier import (
     is_open_palm,
     is_move,
     is_two_finger_scroll,
+    is_three_finger_flick,
     is_drag_gesture,
 )
 from gestures.state import GestureState
@@ -39,6 +40,8 @@ from actions.volume_brightness import VolumeBrightnessController
 from actions.hotkeys import HotkeyController
 from actions.zoom import ZoomController
 from ui.hud import HUD
+from ui.guide import GuideWindow
+from web3link.guard import Web3Guard, WEB3_AVAILABLE
 
 cfg = load_config()
 gpath = os.path.join(BASE_DIR, "gestures.json")
@@ -92,6 +95,9 @@ two_vx = float(tget("two_hand_vx", 700.0))
 two_vy = float(tget("two_hand_vy", 800.0))
 high_y = float(tget("two_hand_high_y", 0.32))
 join_span = float(tget("two_hand_join_span", 1.2))
+three_vx = float(tget("three_finger_vx", 700.0))
+scroll_axis_px = float(tget("scroll_axis_px", 12.0))
+web3_hold = float(tget("web3_confirm_hold", 1.5))
 task_hold = float(tget("task_view_hold", 0.8))
 screenshot_hold = float(tget("screenshot_hold", 0.6))
 start_hold = float(tget("start_hold", 0.8))
@@ -155,6 +161,10 @@ def main():
     filter_y = OneEuroFilter(min_cutoff=1.0, beta=0.03, d_cutoff=1.0)
     filter_pinch = OneEuroFilter(min_cutoff=1.0, beta=0.02, d_cutoff=1.0)
     hud = HUD()
+    guide = GuideWindow()
+    guard = Web3Guard(gestures_cfg)
+    print(f"[Web3] profile SHA-256: {guard.profile_hash[:16]}... "
+          f"| web3 installed: {WEB3_AVAILABLE}", flush=True)
     state = GestureState(confirm_frames=confirm_frames)
     state.active = bool(active_on_start)
     calib = load_calib()
@@ -166,6 +176,8 @@ def main():
     prev_two_t = None
     holds = {}
     prev_scroll = (None, None)
+    scroll_axis = None
+    web3_mode = False
     palm_still_start = 0.0
 
     pinch_active = False
@@ -226,9 +238,9 @@ def main():
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
 
-    print("Unified Gesture Control (v1.0)")
+    print("Unified Gesture Control (v2.1)")
     print("A=activate P=pause Q=quit C=calibrate T=toggle L=lock F=flip D=dry-run")
-    print("M=play/pause N=next R=prev")
+    print("G=guide W=web3 mode M=play/pause N=next R=prev")
 
     while True:
         ok, frame = cam.read()
@@ -283,6 +295,11 @@ def main():
         elif key == ord("d"):
             dry_run = not dry_run
             print("Dry run:", dry_run, flush=True)
+        elif key == ord("g"):
+            print("Guide visible:", guide.toggle(), flush=True)
+        elif key == ord("w"):
+            web3_mode = not web3_mode
+            print("Web3 mode:", web3_mode, flush=True)
         elif key == ord("m"):
             hotkeys.play_pause()
         elif key == ord("n"):
@@ -375,8 +392,11 @@ def main():
             else:
                 state.both_open_hold_start = 0.0
             out = hud.draw(frame, "PAUSED", False, hud.fps, num_hands, state,
-                           dry_run, pose=hud_pose, fingers=hud_fingers)
+                           dry_run, pose=hud_pose, fingers=hud_fingers,
+                           web3=web3_mode)
             cv2.imshow("Gesture Control", out)
+            guide.render(False, state.locked, web3_mode, dry_run, "PAUSED",
+                         guard.profile_hash)
             continue
 
         if num_hands == 0:
@@ -390,10 +410,14 @@ def main():
                 if not dry_run:
                     mouse.release("left")
                 state.drag_active = False
+            scroll_axis = None
             state.confirm_gesture("NONE")
             out = hud.draw(frame, "No Hand", True, hud.fps, 0, state, dry_run,
-                           pose="NONE", fingers=[0, 0, 0, 0, 0])
+                           pose="NONE", fingers=[0, 0, 0, 0, 0],
+                           web3=web3_mode)
             cv2.imshow("Gesture Control", out)
+            guide.render(True, state.locked, web3_mode, dry_run, "NO_HAND",
+                         guard.profile_hash)
             continue
 
         status = "Ready"
@@ -425,14 +449,20 @@ def main():
             if both_frame:
                 two_hand_busy = True
                 same_h = abs(p_a[1] - p_b[1]) < h * 0.15
-                if hold("screenshot", same_h, now, screenshot_hold) and state.can_trigger(
-                    "screenshot", 1.5
-                ):
-                    if not dry_run:
-                        hotkeys.screenshot()
-                    status = "SCREENSHOT"
+                # Web3 mode: the same pose confirms a prompt, but needs a longer hold.
+                if web3_mode:
+                    need, tag, cd = web3_hold, "web3_confirm", 2.0
                 else:
-                    status = "FRAME_HOLD"
+                    need, tag, cd = screenshot_hold, "screenshot", 1.5
+                if hold(tag, same_h, now, need) and state.can_trigger(tag, cd):
+                    if not dry_run:
+                        if web3_mode:
+                            hotkeys.press_enter()
+                        else:
+                            hotkeys.screenshot()
+                    status = "WEB3_CONFIRM" if web3_mode else "SCREENSHOT"
+                else:
+                    status = "WEB3_HOLD" if web3_mode else "FRAME_HOLD"
             elif both_index:
                 two_hand_busy = True
                 if hold("start", True, now, start_hold) and state.can_trigger("start", 2.0):
@@ -575,42 +605,60 @@ def main():
                             mouse.click("right")
                         status = "RIGHT_CLICK"
 
-                elif is_two_finger_scroll(f0) and abs(vel.get(i0, (0.0, 0.0))[0]) > swipe_vx_thresh:
+                elif is_three_finger_flick(f0):
+                    # Three-finger flick is the only Alt+Tab gesture now.
                     prev_scroll = (None, None)
+                    scroll_axis = None
                     vx2 = vel.get(i0, (0.0, 0.0))[0]
-                    if state.can_trigger("alt_tab", 1.0):
-                        if not dry_run:
-                            if vx2 > 0:
-                                hotkeys.alt_tab()
-                            else:
-                                hotkeys.alt_tab_back()
-                        status = "ALT_TAB"
+                    if abs(vx2) > three_vx and state.seen("alt_tab", True, need=2):
+                        if state.can_trigger("alt_tab", 1.0):
+                            if not dry_run:
+                                if vx2 > 0:
+                                    hotkeys.alt_tab()
+                                else:
+                                    hotkeys.alt_tab_back()
+                            status = "ALT_TAB_NEXT" if vx2 > 0 else "ALT_TAB_PREV"
+                        else:
+                            status = "ALT_TAB_WAIT"
+                    else:
+                        status = "THREE_FINGERS"
 
                 elif is_two_finger_scroll(f0):
+                    # Axis lock: the first clear move picks vertical or
+                    # horizontal, so sideways shake cannot switch axis.
                     if prev_scroll[0] is None:
                         prev_scroll = (p0[0], p0[1])
+                        scroll_axis = None
                     dx = p0[0] - prev_scroll[0]
                     dy = p0[1] - prev_scroll[1]
-                    tx = int(dx / scroll_step_px)
-                    ty = int(dy / scroll_step_px)
-                    tx = clamp(tx, -1, 1)
-                    ty = clamp(ty, -1, 1)
-                    if tx != 0 or ty != 0:
-                        if not dry_run:
-                            mouse.scroll(tx * scroll_amount, -ty * scroll_amount)
-                        prev_scroll = (p0[0], p0[1])
-                        if ty < 0:
-                            status = "SCROLL_UP"
-                        elif ty > 0:
-                            status = "SCROLL_DOWN"
-                        elif tx > 0:
-                            status = "SCROLL_RIGHT"
+                    if scroll_axis is None:
+                        if abs(dy) > scroll_axis_px and abs(dy) >= abs(dx):
+                            scroll_axis = "V"
+                        elif abs(dx) > scroll_axis_px:
+                            scroll_axis = "H"
+                    if scroll_axis == "V":
+                        ty = clamp(int(dy / scroll_step_px), -1, 1)
+                        if ty != 0:
+                            if not dry_run:
+                                mouse.scroll(0, -ty * scroll_amount)
+                            prev_scroll = (p0[0], p0[1])
+                            status = "SCROLL_UP" if ty < 0 else "SCROLL_DOWN"
                         else:
-                            status = "SCROLL_LEFT"
+                            status = "SCROLL_READY"
+                    elif scroll_axis == "H":
+                        tx = clamp(int(dx / scroll_step_px), -1, 1)
+                        if tx != 0:
+                            if not dry_run:
+                                mouse.scroll(tx * scroll_amount, 0)
+                            prev_scroll = (p0[0], p0[1])
+                            status = "SCROLL_RIGHT" if tx > 0 else "SCROLL_LEFT"
+                        else:
+                            status = "SCROLL_READY"
                     else:
                         status = "SCROLL_READY"
                 else:
                     prev_scroll = (None, None)
+                    scroll_axis = None
 
                 if is_open_palm(f0) and p0 is not None:
                     spread = math.hypot(
@@ -654,7 +702,7 @@ def main():
                         if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
                             # Horizontal swipe: high = desktop, mid = snap, low = back/forward
                             if zone == "high":
-                                if state.can_trigger("desktop", 1.0):
+                                if state.seen("desktop", True, need=2) and state.can_trigger("desktop", 1.0):
                                     if not dry_run:
                                         if vx > 0:
                                             hotkeys.switch_desktop_right()
@@ -662,7 +710,7 @@ def main():
                                             hotkeys.switch_desktop_left()
                                     status = "DESKTOP_RIGHT" if vx > 0 else "DESKTOP_LEFT"
                             elif zone == "mid":
-                                if state.can_trigger("snap", 1.0):
+                                if state.seen("snap", True, need=2) and state.can_trigger("snap", 1.0):
                                     if not dry_run:
                                         if vx > 0:
                                             hotkeys.snap_right()
@@ -670,7 +718,7 @@ def main():
                                             hotkeys.snap_left()
                                     status = "SNAP_RIGHT" if vx > 0 else "SNAP_LEFT"
                             else:
-                                if state.can_trigger("backfwd", 1.0):
+                                if state.seen("backfwd", True, need=2) and state.can_trigger("backfwd", 1.0):
                                     if not dry_run:
                                         if vx > 0:
                                             hotkeys.browser_forward()
@@ -678,17 +726,21 @@ def main():
                                             hotkeys.browser_back()
                                     status = "FORWARD" if vx > 0 else "BACK"
                         elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-                            # Vertical swipe: high = close window, lower = show desktop
-                            if zone == "high" and enable_close_window:
-                                if state.can_trigger("close", 1.5):
-                                    if not dry_run:
-                                        hotkeys.close_window()
-                                    status = "CLOSE_WINDOW"
-                            else:
-                                if state.can_trigger("show_desktop", 1.2):
-                                    if not dry_run:
-                                        hotkeys.show_desktop()
-                                    status = "SHOW_DESKTOP"
+                            # Down swipe = show desktop. Alt+F4 is off by default
+                            # because a normal down swipe can close a window.
+                            if (
+                                zone == "high"
+                                and enable_close_window
+                                and state.seen("close", True, need=2)
+                                and state.can_trigger("close", 1.5)
+                            ):
+                                if not dry_run:
+                                    hotkeys.close_window()
+                                status = "CLOSE_WINDOW"
+                            elif state.seen("show_desktop", True, need=2) and state.can_trigger("show_desktop", 1.2):
+                                if not dry_run:
+                                    hotkeys.show_desktop()
+                                status = "SHOW_DESKTOP"
 
                 elif is_move(f0) and p0 is not None:
                     sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
@@ -716,8 +768,10 @@ def main():
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
 
         out = hud.draw(frame, status, True, hud.fps, num_hands, state, dry_run,
-                       pose=hud_pose, fingers=hud_fingers)
+                       pose=hud_pose, fingers=hud_fingers, web3=web3_mode)
         cv2.imshow("Gesture Control", out)
+        guide.render(state.active, state.locked, web3_mode, dry_run, status,
+                     guard.profile_hash)
 
     cleanup()
 

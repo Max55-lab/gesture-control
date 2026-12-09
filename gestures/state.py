@@ -20,6 +20,7 @@ class GestureState:
         self.current_gesture = "NONE"
 
         self.cooldowns = {}
+        self.frames = {}
         self.calibrating = False
         self.calib_samples = []
 
@@ -33,6 +34,22 @@ class GestureState:
         last = self.cooldowns.get(name, 0.0)
         if time.time() - last >= cooldown_s:
             self.cooldowns[name] = time.time()
+            return True
+        return False
+
+    def seen(self, name, cond, need=None):
+        """Count frames a condition holds. True once it reaches `need` frames.
+
+        Use this before a system action fires, so one noisy frame cannot
+        trigger it. The counter resets after it fires, and when cond is False.
+        """
+        need = self.confirm_frames if need is None else max(1, int(need))
+        if not cond:
+            self.frames[name] = 0
+            return False
+        self.frames[name] = self.frames.get(name, 0) + 1
+        if self.frames[name] >= need:
+            self.frames[name] = 0
             return True
         return False
 

@@ -10,8 +10,10 @@ No deep learning training and no GPU needed.
 2. Install the packages:
 
 ```
-pip install mediapipe opencv-python pynput pycaw numpy
+pip install mediapipe opencv-python pynput pycaw numpy web3 eth-account
 ```
+
+`web3` and `eth-account` are only for Web3 mode. The app runs without them.
 
 3. Keep `hand_landmarker.task` in the same folder as `main.py`. It is in this repo.
 4. Start the app from the project folder:
@@ -35,6 +37,8 @@ Hold **both open palms** for about 0.8 s to activate.
 | `F` | Flip mirror |
 | `L` | Lock (ignore all gestures) |
 | `D` | Dry-run on / off |
+| `G` | Show or hide the Guide window |
+| `W` | Web3 mode on / off |
 | `M` / `N` / `R` | Media: play-pause / next / previous |
 
 You can also close the preview window with its X button. The app stops and
@@ -53,11 +57,11 @@ Emergency exit: hold **two closed fists** for 5 s.
 | Open palm swipe, **top zone** | Switch desktop left / right (`Win+Ctrl+Left/Right`) |
 | Open palm swipe, **middle zone** | Snap window left / right |
 | Open palm swipe, **bottom zone** | Browser back / forward |
-| Open palm swipe **down**, top zone | Close window (`Alt+F4`) |
-| Open palm swipe **down**, lower zones | Show desktop |
+| Open palm swipe **down** | Show desktop (`Win+D`) |
 | Thumb + index pinch | Left click. Hold the pinch and move to drag. |
 | Thumb + middle pinch | Right click |
-| Index and middle up, ring and pinky down | Scroll. Fast side swipe moves `Alt+Tab`. |
+| Index and middle up, ring and pinky down | Scroll. The first clear move locks the axis, so it scrolls only up/down or only left/right. |
+| Index, middle and ring up, thumb and pinky down, fast side flick | Next window (`Alt+Tab`), or previous window (`Alt+Shift+Tab`) |
 | Index only | Move the pointer (same as open palm, more precise) |
 | Thumb only | Volume up / down (tilt the thumb) |
 | Fist (hold about 0.8 s) | Pause |
@@ -70,6 +74,11 @@ The frame height sets the swipe zone. Swipe zones in `gestures.json`:
 Why zones: a one-hand side swipe and a one-hand swipe back do the same motion.
 The height of the hand in the frame tells the app which action you want.
 
+A swipe must be fast, must move in one direction more than the other, and must
+stay for 2 frames. This stops one noisy frame from starting an action.
+The three-finger flick is separate from scroll, so a sideways scroll shake can
+no longer open `Alt+Tab`.
+
 ### Two hands
 
 Two hands keep only the gestures that one hand cannot do.
@@ -79,7 +88,8 @@ Two hands keep only the gestures that one hand cannot do.
 | Open palms, move hands apart / together | Zoom in / out (`Ctrl+wheel`) |
 | Open palms, fast wide move | Maximize / restore the window |
 | Open palms, high in the frame, hold | Task View (hold about 0.8 s) |
-| Both hands make a frame (thumb + index), same height, hold | Screenshot |
+| Both hands make a frame (thumb + index), same height, hold 0.6 s | Screenshot (`Win+Shift+S`) |
+| Both hands make a frame in Web3 mode, hold 1.5 s | Confirm prompt (Enter key) |
 | Both index fingers up, hold | Start menu |
 | Hands crossed (left hand over right hand), hold | Lock the screen |
 
@@ -104,9 +114,34 @@ Restart the app after you change `gestures.json`.
 
 ### Close window
 
-`enable_close_window` is `true` by default. A downward swipe in the top zone
-then sends `Alt+F4`. This can close a window with unsaved work. Set it to
-`false` to turn the action off.
+`enable_close_window` is `false` by default, so a down swipe only shows the
+desktop. If you set it to `true`, a down swipe in the top zone sends `Alt+F4`.
+That can close a window with unsaved work.
+
+## Guide window
+
+The app opens a second window, `Gesture Guide & How to Use`. It lists every
+gesture and the keys. It shows the current state, the current action and the
+Web3 profile hash. Press `G` to show or hide it.
+
+## Web3 mode
+
+Press `W` to turn Web3 mode on. The HUD then shows `[W3]`.
+
+- At start the app prints a SHA-256 hash of `gestures.json`. The same settings
+always give the same hash. You can use it to check that a profile was not changed.
+- The two-hand L-frame then asks for the Enter key as a confirm of a wallet or
+dapp prompt. The hold is longer (1.5 s) on purpose.
+
+Optional, from `web3link/guard.py`:
+
+- `verify_signed_session(message, signature, address)`: recover the signer of a
+text message and compare the address.
+- `check_token_gate(contract, min_balance)`: ERC-20 or ERC-721 `balanceOf` check.
+
+These need `WEB3_RPC_URL` and `GESTURE_WALLET` in the environment, or arguments
+to `Web3Guard`. The app does not send any transaction. It only presses Enter in
+the active window.
 
 ## Dry-run
 

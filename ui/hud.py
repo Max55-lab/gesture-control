@@ -27,6 +27,7 @@ class HUD:
         dry_run=False,
         pose="NONE",
         fingers=None,
+        web3=False,
     ):
         h, w = img.shape[:2]
         if fps is None:
@@ -52,6 +53,8 @@ class HUD:
             cv2.LINE_AA,
         )
         mode_txt = f"{status} [DRY-RUN]" if dry_run else status
+        if web3:
+            mode_txt += " [W3]"
         cv2.putText(
             img,
             f"ACT: {mode_txt}",
@@ -109,14 +112,15 @@ class HUD:
         cv2.rectangle(overlay2, (0, h - 68), (w, h), (15, 15, 15), -1)
         cv2.addWeighted(overlay2, 0.6, img, 0.4, 0, img)
         lines = [
-            "2H: apart/close=zoom | high=taskview | frame=shot | index=start | crossed=lock",
-            "1H palm=move | swipe hi=desktop mid=snap lo=back/fwd | down hi=close lo=showdesk | 2finger swipe=alttab | pinch=click | thumb=vol | fist=pause",
+            "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock",
+            "1H palm=move | swipe hi=desktop mid=snap lo=back/fwd | down=showdesk | 3finger=alttab | pinch=click | fist=pause",
+            "Keys: A act | P pause | G guide | W web3 | L lock | Q quit",
         ]
         for i, t in enumerate(lines):
             cv2.putText(
                 img,
                 t,
-                (6, h - 46 + i * 22),
+                (6, h - 64 + i * 20),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.38,
                 (170, 170, 170),
