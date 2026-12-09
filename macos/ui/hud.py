@@ -122,8 +122,8 @@ class HUD:
             cv2.LINE_AA,
         )
         lines = [
-            "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock | Lfist+Ropen=volume",
-            "1H palm=move | up/down=scroll | pinch=click/drag | swipe up=taskview left/right=desktop down=minimize | fist=pause",
+            "Core set: palm=move | pinch=click/drag | right-pinch=rclick | index-hold=click | 2fingers=scroll",
+            "Swipes: up=taskview | left/right=desktop | down=minimize | fist=pause | two fists=exit",
             "Keys: A act | P pause | G guide | W web3 | L lock | Q quit",
         ]
         for i, t in enumerate(lines):

@@ -20,7 +20,6 @@ from gestures.normalizer import (
     hand_scale,
     normalized_pinch,
     palm_center,
-    two_hand_horizontal_span_norm,
 )
 from gestures.calibration import load as load_calib, save as save_calib, map_to_screen
 from gestures.classifier import (
@@ -454,134 +453,11 @@ def main():
         names = tracker.handedness
         two_hand_busy = False
 
-        # ---------------- TWO-HAND GESTURES (priority) ----------------
-        if not state.locked and len(hands) >= 2:
-            a_hand = hands[0]
-            b_hand = hands[1]
-            lm_a, f_a, p_a, i_a = a_hand
-            lm_b, f_b, p_b, i_b = b_hand
-            both_open = is_open_palm(f_a) and is_open_palm(f_b)
-            both_frame = f_a == [1, 1, 0, 0, 0] and f_b == [1, 1, 0, 0, 0]
-            both_index = f_a == [0, 1, 0, 0, 0] and f_b == [0, 1, 0, 0, 0]
-            fist_open_pair = (
-                (is_fist(f_a) and extended_count(f_b) >= 3 and p_a[0] < p_b[0])
-                or (is_fist(f_b) and extended_count(f_a) >= 3 and p_b[0] < p_a[0])
-            )
-
-            crossed = False
-            if len(names) > max(i_a, i_b):
-                na = names[i_a]
-                nb = names[i_b]
-                if na and nb and na != nb:
-                    leftmost = na if p_a[0] <= p_b[0] else nb
-                    dist = math.hypot(p_a[0] - p_b[0], p_a[1] - p_b[1])
-                    avg_s = 0.5 * (hand_scale(lm_a) + hand_scale(lm_b))
-                    crossed = leftmost == "Right" and dist < 1.6 * max(1.0, avg_s)
-
-            if both_frame:
-                two_hand_busy = True
-                same_h = abs(p_a[1] - p_b[1]) < h * 0.15
-                # Web3 mode: the same pose confirms a prompt, but needs a longer hold.
-                if web3_mode:
-                    need, tag, cd = web3_hold, "web3_confirm", 2.0
-                else:
-                    need, tag, cd = screenshot_hold, "screenshot", 1.5
-                if hold(tag, same_h, now, need) and state.can_trigger(tag, cd):
-                    if not dry_run:
-                        if web3_mode:
-                            hotkeys.press_enter()
-                        else:
-                            hotkeys.screenshot()
-                    status = "WEB3_CONFIRM" if web3_mode else "SCREENSHOT"
-                else:
-                    status = "WEB3_HOLD" if web3_mode else "FRAME_HOLD"
-            elif both_index:
-                two_hand_busy = True
-                if hold("start", True, now, start_hold) and state.can_trigger("start", 2.0):
-                    if not dry_run:
-                        hotkeys.start_menu()
-                    status = "START_MENU"
-                else:
-                    status = "START_HOLD"
-            elif crossed:
-                two_hand_busy = True
-                if hold("lock", True, now, lock_hold) and state.can_trigger("lock", 3.0):
-                    if not dry_run:
-                        hotkeys.lock_screen()
-                    status = "LOCK"
-                else:
-                    status = "LOCK_HOLD"
-            elif both_open:
-                two_hand_busy = True
-                high = p_a[1] < h * high_y and p_b[1] < h * high_y
-                span = two_hand_horizontal_span_norm(lm_a, lm_b)
-
-                acted = False
-                if span is not None and prev_two_span is not None and prev_two_t:
-                    dt2 = max(1e-3, now - prev_two_t)
-                    delta = span - prev_two_span
-                    speed = abs(delta) / dt2
-                    if abs(delta) > big_span and speed > zoom_speed:
-                        if state.can_trigger("maximize", 1.2):
-                            if not dry_run:
-                                if delta > 0:
-                                    hotkeys.maximize_window()
-                                else:
-                                    hotkeys.restore_window()
-                            status = "MAXIMIZE" if delta > 0 else "RESTORE"
-                            acted = True
-                    elif abs(delta) > zoom_span:
-                        if state.can_trigger("zoom", 0.2):
-                            steps = 2 if delta > 0 else -2
-                            if not dry_run:
-                                zoom_ctrl.zoom_window(steps)
-                            status = "ZOOM_IN" if steps > 0 else "ZOOM_OUT"
-                            acted = True
-                if not acted and high:
-                    if hold("task", True, now, task_hold) and state.can_trigger(
-                        "task_view", 1.3
-                    ):
-                        if not dry_run:
-                            hotkeys.task_view()
-                        status = "TASK_VIEW"
-                    else:
-                        status = "TASK_HOLD"
-
-                prev_two_span = span
-                prev_two_t = now
-            elif fist_open_pair:
-                two_hand_busy = True
-                if is_fist(f_a) and extended_count(f_b) >= 3:
-                    open_p = p_b
-                else:
-                    open_p = p_a
-                if vol2_prev_y is None:
-                    vol2_prev_y = open_p[1]
-                    status = "VOL_READY"
-                else:
-                    dy = vol2_prev_y - open_p[1]
-                    if abs(dy) >= vol_move_px and state.can_trigger("vol2", 0.05):
-                        cur = vb.get_volume_scalar()
-                        newv = clamp(cur + (volume_step if dy > 0 else -volume_step),
-                                     0.0, 1.0)
-                        if not dry_run:
-                            vb.set_volume_scalar(newv)
-                        status = "VOLUME_UP" if dy > 0 else "VOLUME_DOWN"
-                        vol2_prev_y = open_p[1]
-                    else:
-                        status = "VOL_HOLD"
-                prev_two_span = None
-                prev_two_t = None
-            else:
-                prev_two_span = None
-                prev_two_t = None
-                vol2_prev_y = None
-                index_still_start = 0.0
-        else:
-            prev_two_span = None
-            prev_two_t = None
-            vol2_prev_y = None
-            index_still_start = 0.0
+        # ---------------- TWO-HAND GESTURES (disabled in core set) ----------------
+        two_hand_busy = False
+        prev_two_span = None
+        prev_two_t = None
+        vol2_prev_y = None
 
         # ---------------- SINGLE-HAND GESTURES ----------------
         if hd0 is not None and not two_hand_busy and not state.locked:
@@ -650,15 +526,7 @@ def main():
                 state.fist_hold_start = 0.0
 
                 if thumb_only:
-                    direction = thumb_direction(lm0)
-                    if direction != 0 and state.can_trigger("volume", volume_cd):
-                        cur = vb.get_volume_scalar()
-                        newv = clamp(cur + direction * volume_step, 0.0, 1.0)
-                        if not dry_run:
-                            vb.set_volume_scalar(newv)
-                        status = f"VOLUME_{int(newv * 100)}%"
-                    else:
-                        status = "THUMB_VOLUME"
+                    status = "THUMB"
 
                 elif normalized_pinch(lm0, 4, 12) < pinch_close_thresh:
                     if state.can_trigger("right_click", 0.5):
@@ -705,41 +573,18 @@ def main():
                     scroll_axis = None
 
                 if is_open_palm(f0) and p0 is not None:
-                    spread = math.hypot(
-                        lm0[20][1] - lm0[8][1], lm0[20][2] - lm0[8][2]
-                    ) / hand_scale(lm0)
+                    palm_still_start = 0.0
                     vx, vy = vel.get(i0, (0.0, 0.0))
-                    if spread < STOP_SPREAD:
-                        # J-09 "stop" hand: still, upper area, play/pause
-                        speed = math.hypot(vx, vy)
-                        if speed < 80 and p0[1] < 0.6 * h:
-                            if palm_still_start == 0:
-                                palm_still_start = now
-                            if (
-                                now - palm_still_start > play_pause_hold
-                                and state.can_trigger("playpause", play_pause_cd)
-                            ):
-                                if not dry_run:
-                                    hotkeys.play_pause()
-                                status = "PLAY_PAUSE"
-                                palm_still_start = 0.0
-                            else:
-                                status = "STOP_READY"
-                        else:
-                            palm_still_start = 0.0
-                            status = "STOP_MOVE"
-                    else:
-                        palm_still_start = 0.0
-                        sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
-                        if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
-                            sx, sy = curr_x, curr_y
-                        curr_x, curr_y = filter_x(sx, now), filter_y(sy, now)
-                        if not dry_run:
-                            mouse.move(curr_x, curr_y)
-                        status = "PALM_MOVE"
-                        sw = swipe_status(vx, vy)
-                        if sw is not None:
-                            status = sw
+                    sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
+                    if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
+                        sx, sy = curr_x, curr_y
+                    curr_x, curr_y = filter_x(sx, now), filter_y(sy, now)
+                    if not dry_run:
+                        mouse.move(curr_x, curr_y)
+                    status = "PALM_MOVE"
+                    sw = swipe_status(vx, vy)
+                    if sw is not None:
+                        status = sw
 
                 elif is_move(f0) and p0 is not None:
                     vx, vy = vel.get(i0, (0.0, 0.0))
