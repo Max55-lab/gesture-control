@@ -32,9 +32,7 @@ from gestures.classifier import (
 )
 from gestures.state import GestureState
 from actions.mouse import MouseController
-from actions.volume_brightness import VolumeBrightnessController
 from actions.hotkeys import HotkeyController
-from actions.zoom import ZoomController
 from ui.hud import HUD
 from ui.guide import GuideWindow
 from web3link.guard import Web3Guard, WEB3_AVAILABLE
@@ -68,8 +66,6 @@ dry_run = bool(gget("dry_run", True))
 confirm_frames = int(tget("confirm_frames", 4))
 pause_hold = float(tget("pause_hold", 0.8))
 activate_hold = float(tget("activate_hold", 0.8))
-play_pause_hold = float(tget("play_pause_hold", 0.9))
-play_pause_cd = float(tget("play_pause_cooldown", 2.0))
 deadzone_px = int(tget("deadzone_px", 8))
 pinch_close_thresh = float(tget("pinch_close", 0.24))
 pinch_open_thresh = float(tget("pinch_open", 0.34))
@@ -82,24 +78,8 @@ scroll_step_px = float(tget("scroll_step_px", 22.0))
 click_hold_s = float(tget("click_hold_s", 0.25))
 click_move_px = float(tget("click_move_px", 22.0))
 double_click_s = float(tget("double_click_s", 0.35))
-volume_step = float(tget("volume_step", 0.05))
-volume_cd = float(tget("volume_cooldown", 0.08))
-vol_move_px = float(tget("volume_move_px", 12.0))
-zoom_span = float(tget("two_hand_zoom_span", 0.12))
-big_span = float(tget("two_hand_big_span", 0.35))
-zoom_speed = float(tget("two_hand_zoom_speed", 4.0))
-two_vx = float(tget("two_hand_vx", 700.0))
-two_vy = float(tget("two_hand_vy", 800.0))
-high_y = float(tget("two_hand_high_y", 0.32))
-join_span = float(tget("two_hand_join_span", 1.2))
 scroll_axis_px = float(tget("scroll_axis_px", 12.0))
-web3_hold = float(tget("web3_confirm_hold", 1.5))
-task_hold = float(tget("task_view_hold", 0.8))
-screenshot_hold = float(tget("screenshot_hold", 0.6))
-start_hold = float(tget("start_hold", 0.8))
-lock_hold = float(tget("lock_hold", 2.0))
 
-STOP_SPREAD = 0.65
 WINDOW = "Gesture Control"
 
 
@@ -115,17 +95,6 @@ def velocity(prev, cur, now):
     if dt <= 0:
         return 0.0, 0.0
     return (cur[0] - px) / dt, (cur[1] - py) / dt
-
-
-def thumb_direction(lm):
-    """+1 thumb points up, -1 thumb points down, 0 neutral."""
-    s = hand_scale(lm)
-    dy = lm[4][2] - lm[2][2]
-    if dy < -0.25 * s:
-        return 1
-    if dy > 0.25 * s:
-        return -1
-    return 0
 
 
 def run_startup_check(cam, tracker):
@@ -150,9 +119,7 @@ def main():
     print("Startup check passed (camera + detection). Starting PAUSED.", flush=True)
 
     mouse = MouseController()
-    vb = VolumeBrightnessController()
     hotkeys = HotkeyController()
-    zoom_ctrl = ZoomController()
     filter_x = OneEuroFilter(min_cutoff=1.0, beta=0.03, d_cutoff=1.0)
     filter_y = OneEuroFilter(min_cutoff=1.0, beta=0.03, d_cutoff=1.0)
     filter_pinch = OneEuroFilter(min_cutoff=1.0, beta=0.02, d_cutoff=1.0)
@@ -174,8 +141,6 @@ def main():
     prev_scroll = (None, None)
     scroll_axis = None
     web3_mode = False
-    palm_still_start = 0.0
-    vol2_prev_y = None
     index_still_start = 0.0
 
     pinch_active = False
@@ -389,8 +354,6 @@ def main():
             prev_hands = {}
             prev_two_span = None
             prev_scroll = (None, None)
-            palm_still_start = 0.0
-            vol2_prev_y = None
             index_still_start = 0.0
             pinch_active = False
             pinch_drag = False
@@ -428,8 +391,6 @@ def main():
             prev_hands = {}
             prev_two_span = None
             prev_scroll = (None, None)
-            palm_still_start = 0.0
-            vol2_prev_y = None
             index_still_start = 0.0
             pinch_active = False
             pinch_drag = False
@@ -457,11 +418,9 @@ def main():
         two_hand_busy = False
         prev_two_span = None
         prev_two_t = None
-        vol2_prev_y = None
 
         # ---------------- SINGLE-HAND GESTURES ----------------
         if hd0 is not None and not two_hand_busy and not state.locked:
-            vol2_prev_y = None
             index_still_start = 0.0
             lm0, f0, p0, i0 = hd0
             pose_label = classify_hand_pose(f0)
@@ -573,7 +532,6 @@ def main():
                     scroll_axis = None
 
                 if is_open_palm(f0) and p0 is not None:
-                    palm_still_start = 0.0
                     vx, vy = vel.get(i0, (0.0, 0.0))
                     sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
                     if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
