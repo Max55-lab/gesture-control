@@ -51,6 +51,7 @@ SECTIONS = [
             "Both palms, high, hold 0.8 s  -> Task View",
             "Both L-frames, level, 0.6 s   -> Screenshot (Win+Shift+S)",
             "Both L-frames, Web3 mode (W)  -> Confirm prompt (Enter), hold 1.5 s",
+            "Left fist + right open palm    -> Volume: move right hand up/down",
             "Both index fingers, hold 0.8 s-> Start menu",
             "Crossed hands, hold 2.0 s     -> Lock Windows (Win+L)",
             "Two fists, hold 5.0 s         -> Exit the app (kill-switch)",

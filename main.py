@@ -86,8 +86,9 @@ scroll_step_px = float(tget("scroll_step_px", 22.0))
 click_hold_s = float(tget("click_hold_s", 0.25))
 click_move_px = float(tget("click_move_px", 22.0))
 double_click_s = float(tget("double_click_s", 0.35))
-volume_step = float(tget("volume_step", 0.03))
-volume_cd = float(tget("volume_cooldown", 0.05))
+volume_step = float(tget("volume_step", 0.05))
+volume_cd = float(tget("volume_cooldown", 0.08))
+vol_move_px = float(tget("volume_move_px", 12.0))
 zoom_span = float(tget("two_hand_zoom_span", 0.12))
 big_span = float(tget("two_hand_big_span", 0.35))
 zoom_speed = float(tget("two_hand_zoom_speed", 4.0))
@@ -179,6 +180,7 @@ def main():
     scroll_axis = None
     web3_mode = False
     palm_still_start = 0.0
+    vol2_prev_y = None
 
     pinch_active = False
     pinch_start_t = 0.0
@@ -367,6 +369,7 @@ def main():
             prev_two_span = None
             prev_scroll = (None, None)
             palm_still_start = 0.0
+            vol2_prev_y = None
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -404,6 +407,7 @@ def main():
             prev_two_span = None
             prev_scroll = (None, None)
             palm_still_start = 0.0
+            vol2_prev_y = None
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -435,6 +439,10 @@ def main():
             both_open = is_open_palm(f_a) and is_open_palm(f_b)
             both_frame = f_a == [1, 1, 0, 0, 0] and f_b == [1, 1, 0, 0, 0]
             both_index = f_a == [0, 1, 0, 0, 0] and f_b == [0, 1, 0, 0, 0]
+            fist_open_pair = (
+                (is_fist(f_a) and extended_count(f_b) >= 3 and p_a[0] < p_b[0])
+                or (is_fist(f_b) and extended_count(f_a) >= 3 and p_b[0] < p_a[0])
+            )
 
             crossed = False
             if len(names) > max(i_a, i_b):
@@ -517,15 +525,41 @@ def main():
 
                 prev_two_span = span
                 prev_two_t = now
+            elif fist_open_pair:
+                two_hand_busy = True
+                if is_fist(f_a) and extended_count(f_b) >= 3:
+                    open_p = p_b
+                else:
+                    open_p = p_a
+                if vol2_prev_y is None:
+                    vol2_prev_y = open_p[1]
+                    status = "VOL_READY"
+                else:
+                    dy = vol2_prev_y - open_p[1]
+                    if abs(dy) >= vol_move_px and state.can_trigger("vol2", 0.05):
+                        cur = vb.get_volume_scalar()
+                        newv = clamp(cur + (volume_step if dy > 0 else -volume_step),
+                                     0.0, 1.0)
+                        if not dry_run:
+                            vb.set_volume_scalar(newv)
+                        status = "VOLUME_UP" if dy > 0 else "VOLUME_DOWN"
+                        vol2_prev_y = open_p[1]
+                    else:
+                        status = "VOL_HOLD"
+                prev_two_span = None
+                prev_two_t = None
             else:
                 prev_two_span = None
                 prev_two_t = None
+                vol2_prev_y = None
         else:
             prev_two_span = None
             prev_two_t = None
+            vol2_prev_y = None
 
         # ---------------- SINGLE-HAND GESTURES ----------------
         if hd0 is not None and not two_hand_busy and not state.locked:
+            vol2_prev_y = None
             lm0, f0, p0, i0 = hd0
             pose_label = classify_hand_pose(f0)
             f_cnt = extended_count(f0)

@@ -112,7 +112,7 @@ class HUD:
         cv2.rectangle(overlay2, (0, h - 68), (w, h), (15, 15, 15), -1)
         cv2.addWeighted(overlay2, 0.6, img, 0.4, 0, img)
         lines = [
-            "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock",
+            "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock | Lfist+Ropen=volume",
             "1H palm=move | swipe hi=desktop mid=snap lo=back/fwd | down=showdesk | 3finger=alttab | pinch=click | fist=pause",
             "Keys: A act | P pause | G guide | W web3 | L lock | Q quit",
         ]

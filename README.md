@@ -64,6 +64,7 @@ Emergency exit: hold **two closed fists** for 5 s.
 | Index, middle and ring up, thumb and pinky down, fast side flick | Next window (`Alt+Tab`), or previous window (`Alt+Shift+Tab`) |
 | Index only | Move the pointer (same as open palm, more precise) |
 | Thumb only | Volume up / down (tilt the thumb) |
+| (two hands) Left fist + right open palm, move right hand up/down | Volume up / down (new easy control) |
 | Fist (hold about 0.8 s) | Pause |
 
 The frame height sets the swipe zone. Swipe zones in `gestures.json`:
@@ -90,6 +91,7 @@ Two hands keep only the gestures that one hand cannot do.
 | Open palms, high in the frame, hold | Task View (hold about 0.8 s) |
 | Both hands make a frame (thumb + index), same height, hold 0.6 s | Screenshot (`Win+Shift+S`) |
 | Both hands make a frame in Web3 mode, hold 1.5 s | Confirm prompt (Enter key) |
+| Left fist + right open palm, move the right hand up or down | Volume up / down |
 | Both index fingers up, hold | Start menu |
 | Hands crossed (left hand over right hand), hold | Lock the screen |
 
@@ -106,7 +108,7 @@ gestures are off. This stops the app from sending two actions at once.
 
 If the swipes feel too hard or too easy, change these values in `gestures.json`:
 
-- `swipe_vx` (default 850) and `swipe_vy` (default 900): swipe speed in pixels per
+- `swipe_vx` (default 700) and `swipe_vy` (default 750): swipe speed in pixels per
   second. Lower values are easier to trigger.
 - `swipe_high_y` and `swipe_low_y`: the zone lines, as a part of the frame height.
 
