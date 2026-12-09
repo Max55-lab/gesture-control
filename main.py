@@ -76,6 +76,9 @@ pinch_close_thresh = float(tget("pinch_close", 0.24))
 pinch_open_thresh = float(tget("pinch_open", 0.34))
 swipe_vx_thresh = float(tget("swipe_vx", 850.0))
 swipe_vy_thresh = float(tget("swipe_vy", 900.0))
+desktop_swipe_cd = float(tget("desktop_swipe_cd", 1.0))
+taskview_swipe_cd = float(tget("taskview_swipe_cd", 1.2))
+minimize_swipe_cd = float(tget("minimize_swipe_cd", 1.2))
 scroll_step_px = float(tget("scroll_step_px", 22.0))
 click_hold_s = float(tget("click_hold_s", 0.25))
 click_move_px = float(tget("click_move_px", 22.0))
@@ -235,22 +238,22 @@ def main():
         """Return a status string if a swipe triggers, else None."""
         if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
             if vx > 0:
-                if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
+                if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", desktop_swipe_cd):
                     if not dry_run:
                         hotkeys.switch_desktop_right()
                     return "DESKTOP_RIGHT"
             else:
-                if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
+                if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", desktop_swipe_cd):
                     if not dry_run:
                         hotkeys.switch_desktop_left()
                     return "DESKTOP_LEFT"
         elif vy < -swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-            if state.seen("taskview", True, need=2) and state.can_trigger("taskview", 1.0):
+            if state.seen("taskview", True, need=2) and state.can_trigger("taskview", taskview_swipe_cd):
                 if not dry_run:
                     hotkeys.task_view()
                 return "TASK_VIEW"
         elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-            if state.seen("minimize_all", True, need=2) and state.can_trigger("minimize_all", 1.0):
+            if state.seen("minimize_all", True, need=2) and state.can_trigger("minimize_all", minimize_swipe_cd):
                 if not dry_run:
                     hotkeys.show_desktop()
                 return "MINIMIZE_ALL"

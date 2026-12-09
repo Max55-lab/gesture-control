@@ -3,8 +3,11 @@
   "thresholds": {
     "pinch_close": 0.24,
     "pinch_open": 0.34,
-    "swipe_vx": 700.0,
-    "swipe_vy": 750.0,
+    "swipe_vx": 750.0,
+    "swipe_vy": 800.0,
+    "desktop_swipe_cd": 1.2,
+    "taskview_swipe_cd": 1.2,
+    "minimize_swipe_cd": 1.2,
     "scroll_axis_px": 12.0,
     "web3_confirm_hold": 1.5,
     "scroll_step_px": 18.0,
