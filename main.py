@@ -231,6 +231,31 @@ def main():
             holds[gkey] = 0.0
         return False
 
+    def swipe_status(vx, vy):
+        """Return a status string if a swipe triggers, else None."""
+        if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
+            if vx > 0:
+                if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
+                    if not dry_run:
+                        hotkeys.switch_desktop_right()
+                    return "DESKTOP_RIGHT"
+            else:
+                if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
+                    if not dry_run:
+                        hotkeys.switch_desktop_left()
+                    return "DESKTOP_LEFT"
+        elif vy < -swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
+            if state.seen("taskview", True, need=2) and state.can_trigger("taskview", 1.0):
+                if not dry_run:
+                    hotkeys.task_view()
+                return "TASK_VIEW"
+        elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
+            if state.seen("minimize_all", True, need=2) and state.can_trigger("minimize_all", 1.0):
+                if not dry_run:
+                    hotkeys.show_desktop()
+                return "MINIMIZE_ALL"
+        return None
+
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
 
     print("Unified Gesture Control (v2.1)")
@@ -703,41 +728,15 @@ def main():
                         if not dry_run:
                             mouse.move(curr_x, curr_y)
                         status = "PALM_MOVE"
-
-                        if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
-                            if vx > 0:
-                                if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
-                                    if not dry_run:
-                                        hotkeys.switch_desktop_right()
-                                    status = "DESKTOP_RIGHT"
-                            else:
-                                if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
-                                    if not dry_run:
-                                        hotkeys.switch_desktop_left()
-                                    status = "DESKTOP_LEFT"
-                        elif vy < -swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-                            if state.seen("taskview", True, need=2) and state.can_trigger("taskview", 1.0):
-                                if not dry_run:
-                                    hotkeys.task_view()
-                                status = "TASK_VIEW"
-                        elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-                            if state.seen("minimize_all", True, need=2) and state.can_trigger("minimize_all", 1.0):
-                                if not dry_run:
-                                    hotkeys.show_desktop()
-                                status = "MINIMIZE_ALL"
+                        sw = swipe_status(vx, vy)
+                        if sw is not None:
+                            status = sw
 
                 elif is_move(f0) and p0 is not None:
-                    if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
-                        if vx > 0:
-                            if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
-                                if not dry_run:
-                                    hotkeys.switch_desktop_right()
-                                status = "DESKTOP_RIGHT"
-                        else:
-                            if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
-                                if not dry_run:
-                                    hotkeys.switch_desktop_left()
-                                status = "DESKTOP_LEFT"
+                    vx, vy = vel.get(i0, (0.0, 0.0))
+                    sw = swipe_status(vx, vy)
+                    if sw is not None:
+                        status = sw
                     else:
                         sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
                         if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
