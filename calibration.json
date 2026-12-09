@@ -1,0 +1,11 @@
+{
+  "mirror": true,
+  "box": {
+    "min_x": 269.4,
+    "max_x": 476.8,
+    "min_y": 220.0,
+    "max_y": 350.8
+  },
+  "neutral_pinch": 0.35,
+  "margin": 0.1
+}
