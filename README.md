@@ -1,45 +1,146 @@
-# Unified Gesture Control (Windows)
+# Gesture Control for Windows (MediaPipe)
 
-## Run
+Control Windows with your hands and a normal webcam. The app uses MediaPipe
+HandLandmarker to find the hand and then sends mouse and keyboard input.
+No deep learning training and no GPU needed.
+
+## Setup
+
+1. Install Python 3.10 or newer.
+2. Install the packages:
+
 ```
-cd gesture_lab/unified_app
+pip install mediapipe opencv-python pynput pycaw numpy
+```
+
+3. Keep `hand_landmarker.task` in the same folder as `main.py`. It is in this repo.
+4. Start the app from the project folder:
+
+```
 python main.py
 ```
-Starts in PAUSED mode. Camera + detection startup check runs first.
+
+The app runs a camera and detection check at start. Then it starts **PAUSED**.
+Hold **both open palms** for about 0.8 s to activate.
 
 ## Keys
-- A activate, P pause, Q/Esc quit, T toggle, L lock, F flip mirror, D dry-run toggle
-- V volume mode, B brightness mode, I picture zoom, C calibrate (3s)
-- M play/pause, N next, R prev
+
+| Key | Action |
+| --- | --- |
+| `A` | Activate |
+| `P` | Pause |
+| `T` | Toggle active / paused |
+| `Q` or `Esc` | Quit |
+| `C` | Calibrate the active box (3 s, move the palm around) |
+| `F` | Flip mirror |
+| `L` | Lock (ignore all gestures) |
+| `D` | Dry-run on / off |
+| `M` / `N` / `R` | Media: play-pause / next / previous |
+
+You can also close the preview window with its X button. The app stops and
+releases the camera.
+
+Emergency exit: hold **two closed fists** for 5 s.
 
 ## Gestures
-- Hold fist ~0.8s = pause. Hold both palms open ~0.8s = activate.
-- Index only = move (calibrated box + dead-zone + One Euro filter)
-- Thumb+index pinch = left click; hold pinch + move = drag
-- Thumb+middle pinch = right click
-- Index+middle up, ring/pinky curled = scroll (vertical/horizontal)
-- Flat hand fast swipe = desktop switch (Win+Ctrl+Left/Right)
-- Downward swipe = minimize (Win+Down); close (Alt+F4) only if enable_close_window=true
-- Two hands: pinch distance zoom (Ctrl+wheel); both pinch = pan; both open palms = volume
-- Two fists held 5s = exit
 
-## Config
-- `config.json`: camera, smoothing, click distance.
-- `gestures.json`: dry_run, enable_close_window, thresholds, keybinds.
-- `calibration.json`: active box, neutral pinch, mirror. Created by pressing C.
+### One hand
+
+| Gesture | Action |
+| --- | --- |
+| Open palm, hand still | Move the mouse pointer |
+| Open palm, narrow spread, upper part of frame, still | Play-pause (hold still about 0.9 s) |
+| Open palm swipe, **top zone** | Switch desktop left / right (`Win+Ctrl+Left/Right`) |
+| Open palm swipe, **middle zone** | Snap window left / right |
+| Open palm swipe, **bottom zone** | Browser back / forward |
+| Open palm swipe **down**, top zone | Close window (`Alt+F4`) |
+| Open palm swipe **down**, lower zones | Show desktop |
+| Thumb + index pinch | Left click. Hold the pinch and move to drag. |
+| Thumb + middle pinch | Right click |
+| Index and middle up, ring and pinky down | Scroll. Fast side swipe moves `Alt+Tab`. |
+| Index only | Move the pointer (same as open palm, more precise) |
+| Thumb only | Volume up / down (tilt the thumb) |
+| Fist (hold about 0.8 s) | Pause |
+
+The frame height sets the swipe zone. Swipe zones in `gestures.json`:
+
+- `swipe_high_y` = 0.35 (top zone is above this line)
+- `swipe_low_y` = 0.65 (bottom zone is below this line)
+
+Why zones: a one-hand side swipe and a one-hand swipe back do the same motion.
+The height of the hand in the frame tells the app which action you want.
+
+### Two hands
+
+Two hands keep only the gestures that one hand cannot do.
+
+| Gesture | Action |
+| --- | --- |
+| Open palms, move hands apart / together | Zoom in / out (`Ctrl+wheel`) |
+| Open palms, fast wide move | Maximize / restore the window |
+| Open palms, high in the frame, hold | Task View (hold about 0.8 s) |
+| Both hands make a frame (thumb + index), same height, hold | Screenshot |
+| Both index fingers up, hold | Start menu |
+| Hands crossed (left hand over right hand), hold | Lock the screen |
+
+Two hands take priority. While a two-hand gesture is running, one-hand
+gestures are off. This stops the app from sending two actions at once.
+
+## Configuration
+
+- `config.json`: camera index and size, smoothing, click distance, scroll amount.
+- `gestures.json`: `dry_run`, `enable_close_window`, all thresholds.
+- `calibration.json`: the active box, neutral pinch, mirror. Press `C` to make it.
+
+### Tuning the swipes
+
+If the swipes feel too hard or too easy, change these values in `gestures.json`:
+
+- `swipe_vx` (default 850) and `swipe_vy` (default 900): swipe speed in pixels per
+  second. Lower values are easier to trigger.
+- `swipe_high_y` and `swipe_low_y`: the zone lines, as a part of the frame height.
+
+Restart the app after you change `gestures.json`.
+
+### Close window
+
+`enable_close_window` is `true` by default. A downward swipe in the top zone
+then sends `Alt+F4`. This can close a window with unsaved work. Set it to
+`false` to turn the action off.
 
 ## Dry-run
-Set `dry_run: true` in gestures.json or press D. Gestures are detected and shown in HUD but no OS input is sent.
 
-## Repo reuse notes
-- MediaPipe Tasks HandLandmarker: from mediapipe (tasks API) since mp.solutions unavailable on 0.10+.
-- Mouse/keyboard: pynput (from Air-Mouse style repos).
-- Volume: pycaw (abdulHamiid7_ai-volume_controller technique).
-- Brightness: PowerShell WMI (abdulHamiid7_brightness_controller technique).
-- Zoom: Ctrl+wheel via pynput (problemsolvewithridoy_Zoom-Any-Picture technique adapted).
-- Smoothing: One Euro Filter (new) replacing plain exponential smoothing.
-- Normalization: wrist-to-middle-MCP scale (adapted from hand tracking repos).
-- Calibration active box: new, inspired by Air-Mouse repos.
+Set `"dry_run": true` in `gestures.json`, or press `D`. The app detects the
+gestures and shows them in the HUD, but sends no input to Windows. Use this to
+check detection and to tune thresholds.
 
-## v2 ideas (frozen for now)
-- Virtual keyboard, custom gesture training, multi-monitor mapping, head pose, voice commands.
+## Safety
+
+- The app starts paused. It acts only after you activate it.
+- A gesture needs a few frames to confirm before it fires (`confirm_frames`).
+- Each action has a cooldown, so a held hand does not repeat an action.
+- `L` locks the app. `P` pauses it. Two fists for 5 s exits it.
+
+## HUD
+
+The top bar shows status, mode, hand count and FPS. The second row shows the
+detected pose and the finger pattern. The bottom bar shows a short gesture list.
+
+## Test
+
+```
+python test_fingers.py
+```
+
+The script checks the finger classifier with 8 hand poses and 6 rotations.
+It must print `FAILURES: 0`.
+
+## Notes
+
+- MediaPipe Tasks HandLandmarker is used, because `mp.solutions` is not
+  available in mediapipe 0.10 and later.
+- Mouse and keyboard input: `pynput`.
+- Volume: `pycaw`.
+- Brightness: PowerShell WMI.
+- Pointer smoothing: One Euro filter.
+- Calibration: the active box maps a part of the camera picture to the screen.
