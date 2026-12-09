@@ -30,7 +30,6 @@ from gestures.classifier import (
     is_open_palm,
     is_move,
     is_two_finger_scroll,
-    is_three_finger_flick,
 )
 from gestures.state import GestureState
 from actions.mouse import MouseController
@@ -66,7 +65,6 @@ cam_h = get(cfg, "cam_height", CAM_HEIGHT)
 scroll_amount = get(cfg, "scroll_amount", 3)
 active_on_start = get(cfg, "active_on_start", False)
 dry_run = bool(gget("dry_run", True))
-enable_close_window = bool(gget("enable_close_window", False))
 
 confirm_frames = int(tget("confirm_frames", 4))
 pause_hold = float(tget("pause_hold", 0.8))
@@ -78,8 +76,6 @@ pinch_close_thresh = float(tget("pinch_close", 0.24))
 pinch_open_thresh = float(tget("pinch_open", 0.34))
 swipe_vx_thresh = float(tget("swipe_vx", 850.0))
 swipe_vy_thresh = float(tget("swipe_vy", 900.0))
-swipe_high_y = float(tget("swipe_high_y", 0.35))
-swipe_low_y = float(tget("swipe_low_y", 0.65))
 scroll_step_px = float(tget("scroll_step_px", 22.0))
 click_hold_s = float(tget("click_hold_s", 0.25))
 click_move_px = float(tget("click_move_px", 22.0))
@@ -94,7 +90,6 @@ two_vx = float(tget("two_hand_vx", 700.0))
 two_vy = float(tget("two_hand_vy", 800.0))
 high_y = float(tget("two_hand_high_y", 0.32))
 join_span = float(tget("two_hand_join_span", 1.2))
-three_vx = float(tget("three_finger_vx", 700.0))
 scroll_axis_px = float(tget("scroll_axis_px", 12.0))
 web3_hold = float(tget("web3_confirm_hold", 1.5))
 task_hold = float(tget("task_view_hold", 0.8))
@@ -637,23 +632,6 @@ def main():
                             mouse.click("right")
                         status = "RIGHT_CLICK"
 
-                elif is_three_finger_flick(f0):
-                    # Three-finger flick is the only Alt+Tab gesture now.
-                    prev_scroll = (None, None)
-                    scroll_axis = None
-                    vx2 = vel.get(i0, (0.0, 0.0))[0]
-                    if abs(vx2) > three_vx and state.seen("alt_tab", True, need=2):
-                        if state.can_trigger("alt_tab", 1.0):
-                            if not dry_run:
-                                if vx2 > 0:
-                                    hotkeys.alt_tab()
-                                else:
-                                    hotkeys.alt_tab_back()
-                            status = "ALT_TAB_NEXT" if vx2 > 0 else "ALT_TAB_PREV"
-                        else:
-                            status = "ALT_TAB_WAIT"
-                    else:
-                        status = "THREE_FINGERS"
 
                 elif is_two_finger_scroll(f0):
                     # Axis lock: the first clear move picks vertical or

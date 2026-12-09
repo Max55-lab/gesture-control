@@ -1,14 +1,10 @@
 {
   "dry_run": false,
-  "enable_close_window": false,
   "thresholds": {
     "pinch_close": 0.24,
     "pinch_open": 0.34,
     "swipe_vx": 700.0,
     "swipe_vy": 750.0,
-    "swipe_high_y": 0.35,
-    "swipe_low_y": 0.65,
-    "three_finger_vx": 99999.0,
     "scroll_axis_px": 12.0,
     "web3_confirm_hold": 1.5,
     "scroll_step_px": 18.0,
