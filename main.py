@@ -749,13 +749,25 @@ def main():
                                 status = "MINIMIZE_ALL"
 
                 elif is_move(f0) and p0 is not None:
-                    sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
-                    if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
-                        sx, sy = curr_x, curr_y
-                    curr_x, curr_y = filter_x(sx, now), filter_y(sy, now)
-                    if not dry_run:
-                        mouse.move(curr_x, curr_y)
-                    status = "POINT_MOVE"
+                    if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
+                        if vx > 0:
+                            if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
+                                if not dry_run:
+                                    hotkeys.switch_desktop_right()
+                                status = "DESKTOP_RIGHT"
+                        else:
+                            if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
+                                if not dry_run:
+                                    hotkeys.switch_desktop_left()
+                                status = "DESKTOP_LEFT"
+                    else:
+                        sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
+                        if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
+                            sx, sy = curr_x, curr_y
+                        curr_x, curr_y = filter_x(sx, now), filter_y(sy, now)
+                        if not dry_run:
+                            mouse.move(curr_x, curr_y)
+                        status = "POINT_MOVE"
 
             if dry_run and f0 != prev_f0:
                 print(f"DRY-RUN fingers={f0} ({f_cnt}/5) pose={pose_label} action={status}",
