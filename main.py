@@ -8,7 +8,6 @@ import sys
 import time
 
 import cv2
-import numpy as np
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -32,7 +31,6 @@ from gestures.classifier import (
     is_move,
     is_two_finger_scroll,
     is_three_finger_flick,
-    is_drag_gesture,
 )
 from gestures.state import GestureState
 from actions.mouse import MouseController
@@ -227,15 +225,15 @@ def main():
             return True
         return not seen["alive"]
 
-    def hold(key, cond, now, need):
-        if cond:
-            if holds.get(key, 0.0) == 0.0:
-                holds[key] = now
-            if now - holds[key] >= need:
-                holds[key] = 0.0
+    def hold(gkey, gcond, gnow, gneed):
+        if gcond:
+            if holds.get(gkey, 0.0) == 0.0:
+                holds[gkey] = gnow
+            if gnow - holds[gkey] >= gneed:
+                holds[gkey] = 0.0
                 return True
         else:
-            holds[key] = 0.0
+            holds[gkey] = 0.0
         return False
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
@@ -432,10 +430,10 @@ def main():
 
         # ---------------- TWO-HAND GESTURES (priority) ----------------
         if not state.locked and len(hands) >= 2:
-            A = hands[0]
-            B = hands[1]
-            lm_a, f_a, p_a, i_a = A
-            lm_b, f_b, p_b, i_b = B
+            a_hand = hands[0]
+            b_hand = hands[1]
+            lm_a, f_a, p_a, i_a = a_hand
+            lm_b, f_b, p_b, i_b = b_hand
             both_open = is_open_palm(f_a) and is_open_palm(f_b)
             both_frame = f_a == [1, 1, 0, 0, 0] and f_b == [1, 1, 0, 0, 0]
             both_index = f_a == [0, 1, 0, 0, 0] and f_b == [0, 1, 0, 0, 0]
