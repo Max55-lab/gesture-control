@@ -177,6 +177,7 @@ def main():
     web3_mode = False
     palm_still_start = 0.0
     vol2_prev_y = None
+    index_still_start = 0.0
 
     pinch_active = False
     pinch_start_t = 0.0
@@ -391,6 +392,7 @@ def main():
             prev_scroll = (None, None)
             palm_still_start = 0.0
             vol2_prev_y = None
+            index_still_start = 0.0
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -429,6 +431,7 @@ def main():
             prev_scroll = (None, None)
             palm_still_start = 0.0
             vol2_prev_y = None
+            index_still_start = 0.0
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -573,14 +576,17 @@ def main():
                 prev_two_span = None
                 prev_two_t = None
                 vol2_prev_y = None
+                index_still_start = 0.0
         else:
             prev_two_span = None
             prev_two_t = None
             vol2_prev_y = None
+            index_still_start = 0.0
 
         # ---------------- SINGLE-HAND GESTURES ----------------
         if hd0 is not None and not two_hand_busy and not state.locked:
             vol2_prev_y = None
+            index_still_start = 0.0
             lm0, f0, p0, i0 = hd0
             pose_label = classify_hand_pose(f0)
             f_cnt = extended_count(f0)
@@ -740,6 +746,7 @@ def main():
                     sw = swipe_status(vx, vy)
                     if sw is not None:
                         status = sw
+                        index_still_start = 0.0
                     else:
                         sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
                         if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
@@ -747,7 +754,22 @@ def main():
                         curr_x, curr_y = filter_x(sx, now), filter_y(sy, now)
                         if not dry_run:
                             mouse.move(curr_x, curr_y)
-                        status = "POINT_MOVE"
+                        speed = math.hypot(vx, vy)
+                        if speed < 60 and index_still_start >= 0:
+                            if index_still_start == 0:
+                                index_still_start = now
+                            if (
+                                now - index_still_start > 0.35
+                                and state.can_trigger("index_click", 0.6)
+                            ):
+                                if not dry_run:
+                                    mouse.click("left")
+                                status = "INDEX_CLICK"
+                                index_still_start = -1.0
+                        else:
+                            index_still_start = 0.0
+                        if status != "INDEX_CLICK":
+                            status = "POINT_MOVE"
 
             if dry_run and f0 != prev_f0:
                 print(f"DRY-RUN fingers={f0} ({f_cnt}/5) pose={pose_label} action={status}",
