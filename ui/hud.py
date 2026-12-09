@@ -109,8 +109,18 @@ class HUD:
         )
 
         overlay2 = img.copy()
-        cv2.rectangle(overlay2, (0, h - 68), (w, h), (15, 15, 15), -1)
+        cv2.rectangle(overlay2, (0, h - 88), (w, h), (15, 15, 15), -1)
         cv2.addWeighted(overlay2, 0.6, img, 0.4, 0, img)
+        cv2.putText(
+            img,
+            f"Detected now: {mode_txt}",
+            (6, h - 70),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.46,
+            (120, 255, 170),
+            1,
+            cv2.LINE_AA,
+        )
         lines = [
             "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock | Lfist+Ropen=volume",
             "1H palm=move | swipe hi=desktop mid=snap lo=back/fwd | down=showdesk | 3finger=alttab | pinch=click | fist=pause",
@@ -120,7 +130,7 @@ class HUD:
             cv2.putText(
                 img,
                 t,
-                (6, h - 64 + i * 20),
+                (6, h - 48 + i * 20),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.38,
                 (170, 170, 170),
