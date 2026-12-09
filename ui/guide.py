@@ -39,9 +39,10 @@ SECTIONS = [
         ],
     ),
     (
-        "EXIT",
+        "TWO HANDS",
         (215, 160, 255),
         [
+            "Left fist + right open palm   -> Volume: move right hand up/down",
             "Two fists, hold 5.0 s         -> Exit the app (kill-switch)",
         ],
     ),

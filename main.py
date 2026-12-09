@@ -32,6 +32,7 @@ from gestures.classifier import (
 )
 from gestures.state import GestureState
 from actions.mouse import MouseController
+from actions.volume_brightness import VolumeBrightnessController
 from actions.hotkeys import HotkeyController
 from ui.hud import HUD
 from ui.guide import GuideWindow
@@ -80,6 +81,9 @@ index_click_hold_s = float(tget("index_click_hold_s", 0.35))
 click_move_px = float(tget("click_move_px", 22.0))
 double_click_s = float(tget("double_click_s", 0.35))
 scroll_axis_px = float(tget("scroll_axis_px", 12.0))
+volume_step = float(tget("volume_step", 0.05))
+volume_cd = float(tget("volume_cooldown", 0.08))
+vol_move_px = float(tget("volume_move_px", 10.0))
 
 WINDOW = "Gesture Control"
 
@@ -120,6 +124,7 @@ def main():
     print("Startup check passed (camera + detection). Starting PAUSED.", flush=True)
 
     mouse = MouseController()
+    vb = VolumeBrightnessController()
     hotkeys = HotkeyController()
     filter_x = OneEuroFilter(min_cutoff=1.0, beta=0.03, d_cutoff=1.0)
     filter_y = OneEuroFilter(min_cutoff=1.0, beta=0.03, d_cutoff=1.0)
@@ -143,6 +148,7 @@ def main():
     scroll_axis = None
     web3_mode = False
     index_still_start = 0.0
+    vol2_prev_y = None
 
     pinch_active = False
     pinch_start_t = 0.0
@@ -365,6 +371,7 @@ def main():
             prev_two_span = None
             prev_scroll = (None, None)
             index_still_start = 0.0
+            vol2_prev_y = None
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -402,6 +409,7 @@ def main():
             prev_two_span = None
             prev_scroll = (None, None)
             index_still_start = 0.0
+            vol2_prev_y = None
             pinch_active = False
             pinch_drag = False
             if state.drag_active:
@@ -424,14 +432,45 @@ def main():
         names = tracker.handedness
         two_hand_busy = False
 
-        # ---------------- TWO-HAND GESTURES (disabled in core set) ----------------
+        # ---------------- TWO-HAND VOLUME (left fist + right open) ----------------
         two_hand_busy = False
-        prev_two_span = None
-        prev_two_t = None
+        if not state.locked and len(hands) >= 2:
+            a_hand = hands[0]
+            b_hand = hands[1]
+            lm_a, f_a, p_a, i_a = a_hand
+            lm_b, f_b, p_b, i_b = b_hand
+            fist_open_pair = (
+                (is_fist(f_a) and extended_count(f_b) >= 3 and p_a[0] < p_b[0])
+                or (is_fist(f_b) and extended_count(f_a) >= 3 and p_b[0] < p_a[0])
+            )
+            if fist_open_pair:
+                two_hand_busy = True
+                if is_fist(f_a) and extended_count(f_b) >= 3:
+                    open_p = p_b
+                else:
+                    open_p = p_a
+                if vol2_prev_y is None:
+                    vol2_prev_y = open_p[1]
+                    status = "VOL_READY"
+                else:
+                    dy = vol2_prev_y - open_p[1]
+                    if abs(dy) >= vol_move_px and state.can_trigger("vol2", volume_cd):
+                        cur = vb.get_volume_scalar()
+                        newv = clamp(cur + (volume_step if dy > 0 else -volume_step),
+                                     0.0, 1.0)
+                        if not dry_run:
+                            vb.set_volume_scalar(newv)
+                        status = "VOLUME_UP" if dy > 0 else "VOLUME_DOWN"
+                        vol2_prev_y = open_p[1]
+                    else:
+                        status = "VOL_HOLD"
+        if not two_hand_busy:
+            vol2_prev_y = None
 
         # ---------------- SINGLE-HAND GESTURES ----------------
         if hd0 is not None and not two_hand_busy and not state.locked:
             index_still_start = 0.0
+            vol2_prev_y = None
             lm0, f0, p0, i0 = hd0
             pose_label = classify_hand_pose(f0)
             f_cnt = extended_count(f0)
@@ -560,6 +599,7 @@ def main():
                     if sw is not None:
                         status = sw
                         index_still_start = 0.0
+                        vol2_prev_y = None
                     else:
                         sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
                         if abs(sx - curr_x) < deadzone_px and abs(sy - curr_y) < deadzone_px:
@@ -581,6 +621,7 @@ def main():
                                 index_still_start = -1.0
                         else:
                             index_still_start = 0.0
+                            vol2_prev_y = None
                         if status != "INDEX_CLICK":
                             status = "POINT_MOVE"
 
