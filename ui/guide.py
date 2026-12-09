@@ -30,16 +30,15 @@ SECTIONS = [
         ],
     ),
     (
-        "ONE HAND - NAVIGATION, SOUND, WINDOWS",
+        "ONE HAND - SCROLL, SOUND, SWIPES",
         (255, 210, 110),
         [
-            "[0,1,1,1,0] Three-finger flick -> Alt+Tab (right) / Alt+Shift+Tab (left)",
+            "[0,1,1,0,0] Two fingers       -> Scroll up or down (axis locks)",
             "[1,0,0,0,0] Thumb up or down   -> System volume up or down",
             "[1,1,1,1,1] Palm still, upper  -> Play / pause media (hold 0.9 s)",
-            "[1,1,1,1,1] Swipe high zone   -> Virtual desktop left / right",
-            "[1,1,1,1,1] Swipe middle zone -> Snap window left / right",
-            "[1,1,1,1,1] Swipe low zone    -> Browser back / forward",
-            "[1,1,1,1,1] Swipe down        -> Show desktop (Win+D)",
+            "[1,1,1,1,1] Swipe up          -> Open Task View (all windows)",
+            "[1,1,1,1,1] Swipe left/right  -> Change virtual desktop",
+            "[1,1,1,1,1] Swipe down        -> Minimize all (show desktop)",
         ],
     ),
     (

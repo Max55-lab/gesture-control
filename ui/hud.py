@@ -123,7 +123,7 @@ class HUD:
         )
         lines = [
             "2H: apart/close=zoom | high=taskview | frame=shot(web3=confirm) | index=start | crossed=lock | Lfist+Ropen=volume",
-            "1H palm=move | swipe hi=desktop mid=snap lo=back/fwd | down=showdesk | 3finger=alttab | pinch=click | fist=pause",
+            "1H palm=move | up/down=scroll | pinch=click/drag | swipe up=taskview left/right=desktop down=minimize | fist=pause",
             "Keys: A act | P pause | G guide | W web3 | L lock | Q quit",
         ]
         for i, t in enumerate(lines):

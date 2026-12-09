@@ -726,53 +726,27 @@ def main():
                             mouse.move(curr_x, curr_y)
                         status = "PALM_MOVE"
 
-                        zone = (
-                            "high"
-                            if p0[1] < swipe_high_y * h
-                            else ("low" if p0[1] > swipe_low_y * h else "mid")
-                        )
                         if abs(vx) > swipe_vx_thresh and abs(vx) > 1.5 * abs(vy):
-                            # Horizontal swipe: high = desktop, mid = snap, low = back/forward
-                            if zone == "high":
-                                if state.seen("desktop", True, need=2) and state.can_trigger("desktop", 1.0):
+                            if vx > 0:
+                                if state.seen("desktop_right", True, need=2) and state.can_trigger("desktop_right", 1.0):
                                     if not dry_run:
-                                        if vx > 0:
-                                            hotkeys.switch_desktop_right()
-                                        else:
-                                            hotkeys.switch_desktop_left()
-                                    status = "DESKTOP_RIGHT" if vx > 0 else "DESKTOP_LEFT"
-                            elif zone == "mid":
-                                if state.seen("snap", True, need=2) and state.can_trigger("snap", 1.0):
-                                    if not dry_run:
-                                        if vx > 0:
-                                            hotkeys.snap_right()
-                                        else:
-                                            hotkeys.snap_left()
-                                    status = "SNAP_RIGHT" if vx > 0 else "SNAP_LEFT"
+                                        hotkeys.switch_desktop_right()
+                                    status = "DESKTOP_RIGHT"
                             else:
-                                if state.seen("backfwd", True, need=2) and state.can_trigger("backfwd", 1.0):
+                                if state.seen("desktop_left", True, need=2) and state.can_trigger("desktop_left", 1.0):
                                     if not dry_run:
-                                        if vx > 0:
-                                            hotkeys.browser_forward()
-                                        else:
-                                            hotkeys.browser_back()
-                                    status = "FORWARD" if vx > 0 else "BACK"
-                        elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
-                            # Down swipe = show desktop. Alt+F4 is off by default
-                            # because a normal down swipe can close a window.
-                            if (
-                                zone == "high"
-                                and enable_close_window
-                                and state.seen("close", True, need=2)
-                                and state.can_trigger("close", 1.5)
-                            ):
+                                        hotkeys.switch_desktop_left()
+                                    status = "DESKTOP_LEFT"
+                        elif vy < -swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
+                            if state.seen("taskview", True, need=2) and state.can_trigger("taskview", 1.0):
                                 if not dry_run:
-                                    hotkeys.close_window()
-                                status = "CLOSE_WINDOW"
-                            elif state.seen("show_desktop", True, need=2) and state.can_trigger("show_desktop", 1.2):
+                                    hotkeys.task_view()
+                                status = "TASK_VIEW"
+                        elif vy > swipe_vy_thresh and abs(vy) > 1.5 * abs(vx):
+                            if state.seen("minimize_all", True, need=2) and state.can_trigger("minimize_all", 1.0):
                                 if not dry_run:
                                     hotkeys.show_desktop()
-                                status = "SHOW_DESKTOP"
+                                status = "MINIMIZE_ALL"
 
                 elif is_move(f0) and p0 is not None:
                     sx, sy = map_to_screen(p0[0], p0[1], calib, screen_w, screen_h)
