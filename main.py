@@ -76,6 +76,7 @@ taskview_swipe_cd = float(tget("taskview_swipe_cd", 1.2))
 minimize_swipe_cd = float(tget("minimize_swipe_cd", 1.2))
 scroll_step_px = float(tget("scroll_step_px", 22.0))
 click_hold_s = float(tget("click_hold_s", 0.25))
+index_click_hold_s = float(tget("index_click_hold_s", 0.35))
 click_move_px = float(tget("click_move_px", 22.0))
 double_click_s = float(tget("double_click_s", 0.35))
 scroll_axis_px = float(tget("scroll_axis_px", 12.0))
@@ -330,16 +331,25 @@ def main():
                 state.calibrating = False
                 xs = [s[0] for s in state.calib_samples]
                 ys = [s[1] for s in state.calib_samples]
-                if xs:
-                    margin = int(min(w, h) * 0.1)
+                if len(xs) < 10:
+                    print("Calibration failed: keep your hand in view for 3s.", flush=True)
+                else:
+                    margin = int(min(w, h) * 0.15)
+                    mn_x, mx_x = min(xs) - margin, max(xs) + margin
+                    mn_y, mx_y = min(ys) - margin, max(ys) + margin
+                    # Avoid a too-small box that amplifies jitter.
+                    if mx_x - mn_x < w * 0.3:
+                        mn_x, mx_x = 0, w
+                    if mx_y - mn_y < h * 0.3:
+                        mn_y, mx_y = 0, h
                     calib["box"] = {
-                        "min_x": max(0, min(xs) - margin),
-                        "max_x": min(w, max(xs) + margin),
-                        "min_y": max(0, min(ys) - margin),
-                        "max_y": min(h, max(ys) + margin),
+                        "min_x": max(0, int(mn_x)),
+                        "max_x": min(w, int(mx_x)),
+                        "min_y": max(0, int(mn_y)),
+                        "max_y": min(h, int(mx_y)),
                     }
-                save_calib(calib)
-                print("Calibration saved:", calib.get("box"), flush=True)
+                    save_calib(calib)
+                    print("Calibration saved:", calib.get("box"), flush=True)
             cv2.putText(frame, "CALIBRATING - move palm around", (10, 80),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
 
@@ -562,7 +572,7 @@ def main():
                             if index_still_start == 0:
                                 index_still_start = now
                             if (
-                                now - index_still_start > 0.35
+                                now - index_still_start > index_click_hold_s
                                 and state.can_trigger("index_click", 0.6)
                             ):
                                 if not dry_run:

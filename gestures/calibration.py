@@ -8,7 +8,7 @@ CALIB_PATH = os.path.join(BASE_DIR, "calibration.json")
 
 DEFAULT = {
     "mirror": True,
-    "box": None,
+    "box": {"min_x": 0, "max_x": 640, "min_y": 0, "max_y": 480},
     "neutral_pinch": 0.35,
     "margin": 0.1,
 }
@@ -21,6 +21,8 @@ def load():
                 data = json.load(f)
             merged = dict(DEFAULT)
             merged.update(data)
+            if not merged.get("box"):
+                merged["box"] = dict(DEFAULT["box"])
             return merged
         except Exception:
             pass
